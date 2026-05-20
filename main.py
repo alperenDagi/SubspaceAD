@@ -38,6 +38,7 @@ from src.subspacead.post_process.specular import (
 )
 from src.subspacead.core.patching import process_image_patched, get_patch_coords
 from src.subspacead.data.transforms import get_augmentation_transform
+from src.subspacead.utils.competition import save_raw_anomaly_map
 
 torch.manual_seed(42)
 np.random.seed(42)
@@ -94,6 +95,15 @@ def topk_mean(arr, frac=0.01):
     k = max(1, int(len(flat) * frac))
     idx = np.argpartition(flat, -k)[-k:]
     return float(np.mean(flat[idx]))
+
+
+def _save_eval_raw_map(args, category, path, anomaly_map):
+    save_raw_anomaly_map(
+        dataset_root=args.dataset_path,
+        outdir=args.outdir,
+        image_path=path,
+        anomaly_map=anomaly_map,
+    )
 
 
 def main():
@@ -523,6 +533,7 @@ def main():
                             img_score = float(np.mean(anomaly_map_final))
                         val_img_scores.append(img_score)
                         val_img_labels.append(1 if is_anomaly_batch[j] else 0)
+                        _save_eval_raw_map(args, category, path_batch[j], anomaly_map_final)
 
                         # --- PIXEL METRICS (AUPRO, P-F1) ---
                         anomaly_map_normalized = min_max_norm(anomaly_map_final)
@@ -694,6 +705,7 @@ def main():
                             img_score = float(np.mean(anomaly_map_final))
                         val_img_scores.append(img_score)
                         val_img_labels.append(1 if is_anomaly_batch[j] else 0)
+                        _save_eval_raw_map(args, category, path_batch[j], anomaly_map_final)
                         anomaly_map_normalized = min_max_norm(anomaly_map_final)
                         H, W = anomaly_map_normalized.shape
                         gt_path_str = handler.get_ground_truth_path(path_batch[j])
@@ -1013,6 +1025,9 @@ def main():
                 is_anomaly = is_anomaly_batch[j]
                 path = path_batch[j]
                 pil_img = pil_imgs[j]
+
+                _save_eval_raw_map(args, category, path, anomaly_map_final)
+
                 if args.img_score_agg == "max":
                     img_score = np.max(anomaly_map_final)
                 elif args.img_score_agg == "p99":
